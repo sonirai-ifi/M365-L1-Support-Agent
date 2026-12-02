@@ -1,0 +1,12 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "DRY_RUN": "true",
+    "ENABLE_GRAPH_WRITES": "false",
+    "GRAPH_MODE": "auto",
+    "GRAPH_AUTH_MODE": "managed_identity",
+    "GRAPH_SCOPES": "https://graph.microsoft.com/.default"
+  }
+}

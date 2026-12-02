@@ -1,0 +1,34 @@
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.sample
+
+# Azure Functions local settings
+local.settings.json
+**/local.settings.json
+!**/local.settings.json.example
+
+# Dependencies and generated files
+node_modules/
+**/node_modules/
+dist/
+coverage/
+*.log
+npm-debug.log*
+
+# Credentials and certificates
+*.pem
+*.key
+*.pfx
+*.p12
+*.cer
+
+# Editor and OS files
+.vscode/
+.DS_Store
+Thumbs.db
