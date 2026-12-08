@@ -11,7 +11,7 @@ async function licensesHandler() {
 
 app.http("licenses", {
   methods: ["GET"],
-  authLevel: "anonymous",
+  authLevel: "function",
   route: "licenses",
   handler: withErrorHandling(licensesHandler)
 });

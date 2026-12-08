@@ -26,7 +26,7 @@ async function groupsHandler() {
 
 app.http("groups", {
   methods: ["GET"],
-  authLevel: "anonymous",
+  authLevel: "function",
   route: "groups",
   handler: withErrorHandling(groupsHandler)
 });

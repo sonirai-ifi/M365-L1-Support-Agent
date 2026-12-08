@@ -1,3 +1,4 @@
+
 const { warn } = require("../logging/logger");
 
 function isRetriable(error) {
@@ -5,8 +6,11 @@ function isRetriable(error) {
   return status === 429 || status === 503 || status === 504;
 }
 
+// Retry read operations only.
+// Do not blindly retry writes because the first request may have succeeded.
 async function withRetry(action, operationName) {
   const maxAttempts = 3;
+
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
       return await action();
@@ -14,8 +18,10 @@ async function withRetry(action, operationName) {
       if (!isRetriable(error) || attempt === maxAttempts) {
         throw error;
       }
+
       const delayMs = attempt * 500;
       warn("graph-retry", { operationName, attempt, delayMs });
+
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   }
@@ -23,17 +29,32 @@ async function withRetry(action, operationName) {
 
 async function getUsers(client) {
   const response = await withRetry(
-    () => client.api("/users").select("id,displayName,userPrincipalName,mail,department,jobTitle,officeLocation").top(50).get(),
+    () =>
+      client
+        .api("/users")
+        .select("id,displayName,userPrincipalName,mail,department,jobTitle,officeLocation,accountEnabled,assignedLicenses")
+        .top(50)
+        .get(),
     "getUsers"
   );
+
   return response.value || [];
 }
 
 async function checkMailNickname(client, mailNickname) {
+  const safeNickname = String(mailNickname).replace(/'/g, "''");
+
   const response = await withRetry(
-    () => client.api("/users").filter(`mailNickname eq '${mailNickname}'`).select("id,mailNickname,userPrincipalName").top(1).get(),
+    () =>
+      client
+        .api("/users")
+        .filter(`mailNickname eq '${safeNickname}'`)
+        .select("id,mailNickname,userPrincipalName")
+        .top(1)
+        .get(),
     "checkMailNickname"
   );
+
   return (response.value || [])[0] || null;
 }
 
@@ -47,6 +68,7 @@ async function getGroups(client) {
         .get(),
     "getGroups"
   );
+
   return response.value || [];
 }
 
@@ -59,57 +81,101 @@ async function getLicenses(client) {
         .get(),
     "getLicenses"
   );
+
   return response.value || [];
 }
 
 async function getUserById(client, userId) {
   return withRetry(
-    () => client.api(`/users/${userId}`).select("id,displayName,userPrincipalName,mail").get(),
+    () =>
+      client
+        .api(`/users/${encodeURIComponent(userId)}`)
+        .select("id,displayName,userPrincipalName,mail")
+        .get(),
     "getUserById"
   );
 }
 
 async function findUserByEmail(client, email) {
+  const safeEmail = String(email).replace(/'/g, "''");
+
   const response = await withRetry(
-    () => client.api("/users").filter(`mail eq '${email}' or userPrincipalName eq '${email}'`).select("id,mail,userPrincipalName").top(1).get(),
+    () =>
+      client
+        .api("/users")
+        .filter(`mail eq '${safeEmail}' or userPrincipalName eq '${safeEmail}'`)
+        .select("id,displayName,userPrincipalName,mail,department,jobTitle,officeLocation,accountEnabled,assignedLicenses")
+        .top(1)
+        .get(),
     "findUserByEmail"
   );
+
   return (response.value || [])[0] || null;
 }
 
+// Write operations: no automatic retry.
 async function createUser(client, payload) {
-  return withRetry(() => client.api("/users").post(payload), "createUser");
+  return client.api("/users").post(payload);
+}
+
+async function updateUser(client, userId, updates) {
+  return client
+    .api(`/users/${encodeURIComponent(userId)}`)
+    .patch(updates);
 }
 
 async function assignManager(client, userId, managerId) {
-  return withRetry(
-    () =>
-      client.api(`/users/${userId}/manager/$ref`).put({
-        "@odata.id": `https://graph.microsoft.com/v1.0/users/${managerId}`
-      }),
-    "assignManager"
-  );
+  return client
+    .api(`/users/${encodeURIComponent(userId)}/manager/$ref`)
+    .put({
+      "@odata.id": `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(managerId)}`
+    });
 }
 
 async function assignLicense(client, userId, skuId) {
-  return withRetry(
-    () =>
-      client.api(`/users/${userId}/assignLicense`).post({
-        addLicenses: [{ skuId }],
-        removeLicenses: []
-      }),
-    "assignLicense"
-  );
+  return client
+    .api(`/users/${encodeURIComponent(userId)}/assignLicense`)
+    .post({
+      addLicenses: [{ skuId }],
+      removeLicenses: []
+    });
+}
+
+async function removeLicense(client, userId, skuId) {
+  return client
+    .api(`/users/${encodeURIComponent(userId)}/assignLicense`)
+    .post({
+      addLicenses: [],
+      removeLicenses: [skuId]
+    });
 }
 
 async function addGroupMember(client, groupId, userId) {
-  return withRetry(
-    () =>
-      client.api(`/groups/${groupId}/members/$ref`).post({
-        "@odata.id": `https://graph.microsoft.com/v1.0/directoryObjects/${userId}`
-      }),
-    "addGroupMember"
-  );
+  return client
+    .api(`/groups/${encodeURIComponent(groupId)}/members/$ref`)
+    .post({
+      "@odata.id": `https://graph.microsoft.com/v1.0/directoryObjects/${encodeURIComponent(userId)}`
+    });
+}
+
+async function removeGroupMember(client, groupId, userId) {
+  return client
+    .api(`/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}/$ref`)
+    .delete();
+}
+
+async function disableUser(client, userId) {
+  return client
+    .api(`/users/${encodeURIComponent(userId)}`)
+    .patch({
+      accountEnabled: false
+    });
+}
+
+async function revokeSignInSessions(client, userId) {
+  return client
+    .api(`/users/${encodeURIComponent(userId)}/revokeSignInSessions`)
+    .post({});
 }
 
 module.exports = {
@@ -120,7 +186,12 @@ module.exports = {
   getUserById,
   findUserByEmail,
   createUser,
+  updateUser,
   assignManager,
   assignLicense,
-  addGroupMember
+  removeLicense,
+  addGroupMember,
+  removeGroupMember,
+  disableUser,
+  revokeSignInSessions
 };

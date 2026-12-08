@@ -33,14 +33,14 @@ async function checkEmailHandler(request) {
 
 app.http("users", {
   methods: ["GET"],
-  authLevel: "anonymous",
+  authLevel: "function",
   route: "users",
   handler: withErrorHandling(usersHandler)
 });
 
 app.http("users-check-email", {
   methods: ["GET"],
-  authLevel: "anonymous",
+  authLevel: "function",
   route: "users/check-email",
   handler: withErrorHandling(checkEmailHandler)
 });

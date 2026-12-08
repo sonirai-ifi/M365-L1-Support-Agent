@@ -56,21 +56,21 @@ async function createHandler(request) {
 
 app.http("joiner-validate", {
   methods: ["POST"],
-  authLevel: "anonymous",
+  authLevel: "function",
   route: "joiner/validate",
   handler: withErrorHandling(validateHandler)
 });
 
 app.http("joiner-preview", {
   methods: ["POST"],
-  authLevel: "anonymous",
+  authLevel: "function",
   route: "joiner/preview",
   handler: withErrorHandling(previewHandler)
 });
 
 app.http("joiner-create", {
   methods: ["POST"],
-  authLevel: "anonymous",
+  authLevel: "function",
   route: "joiner/create",
   handler: withErrorHandling(createHandler)
 });
